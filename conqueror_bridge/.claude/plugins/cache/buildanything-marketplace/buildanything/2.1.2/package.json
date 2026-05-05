@@ -1,0 +1,65 @@
+{
+  "name": "buildanything",
+  "version": "2.1.2",
+  "description": "One command to build an entire product. 44 specialist agents orchestrated into a full engineering pipeline for Claude Code.",
+  "bin": {
+    "buildanything": "./bin/setup.js",
+    "buildanything-runtime": "./bin/buildanything-runtime.js"
+  },
+  "scripts": {
+    "version": "node bin/sync-version.js && git add .claude-plugin/plugin.json .claude-plugin/marketplace.json"
+  },
+  "keywords": [
+    "claude",
+    "claude-code",
+    "plugin",
+    "ai",
+    "agents",
+    "orchestration",
+    "build",
+    "full-stack",
+    "one-shot"
+  ],
+  "author": "Sujit Meka",
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sujitmeka/buildanything.git"
+  },
+  "homepage": "https://github.com/sujitmeka/buildanything#readme",
+  "bugs": {
+    "url": "https://github.com/sujitmeka/buildanything/issues"
+  },
+  "files": [
+    "bin/",
+    ".claude-plugin/",
+    "agents/",
+    "commands/",
+    "hooks/",
+    "protocols/",
+    "skills/",
+    "src/",
+    "docs/migration/phase-graph.yaml",
+    "docs/migration/agents.yaml",
+    "docs/migration/sdk-host-compat.md",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "0.2.114",
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "semver": "^7.7.4",
+    "tsx": "^4.21.0",
+    "yaml": "^2.8.0",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@google/design.md": "^0.1.1",
+    "@types/node": "^22",
+    "@types/semver": "^7.7.1",
+    "typescript": "^6.0.3"
+  }
+}

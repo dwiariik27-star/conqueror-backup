@@ -1,0 +1,19 @@
+{
+  "thedotmack": {
+    "source": {
+      "source": "github",
+      "repo": "thedotmack/claude-mem"
+    },
+    "installLocation": "/root/.claude/plugins/marketplaces/thedotmack",
+    "lastUpdated": "2026-05-05T05:59:59.470Z",
+    "autoUpdate": true
+  },
+  "buildanything-marketplace": {
+    "source": {
+      "source": "github",
+      "repo": "sujitmeka/buildanything"
+    },
+    "installLocation": "/root/.claude/plugins/marketplaces/buildanything-marketplace",
+    "lastUpdated": "2026-05-04T18:52:23.174Z"
+  }
+}

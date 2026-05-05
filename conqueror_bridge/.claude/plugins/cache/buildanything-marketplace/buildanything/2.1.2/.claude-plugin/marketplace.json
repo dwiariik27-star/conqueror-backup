@@ -1,0 +1,18 @@
+{
+  "name": "buildanything-marketplace",
+  "owner": {
+    "name": "Sujit"
+  },
+  "metadata": {
+    "description": "buildanything — one command to build an entire product. 44 agents, 2 commands, zero overwhelm.",
+    "version": "1.0.0"
+  },
+  "plugins": [
+    {
+      "name": "buildanything",
+      "source": "./",
+      "description": "Full product build pipeline with 44 specialist agents orchestrated across architecture, implementation, testing, and hardening phases. Includes /build (full factory) and /idea-sweep (parallel research).",
+      "version": "2.1.2"
+    }
+  ]
+}

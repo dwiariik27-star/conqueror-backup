@@ -1,0 +1,186 @@
+#!/usr/bin/env bash
+# buildanything: SessionStart hook
+# Re-injects orchestrator identity after context compaction, resume, or clear.
+
+# Cache the SessionStart hook stdin payload once — stdin is a pipe and reads
+# are destructive. Extract session_id and export as CLAUDE_SESSION_ID so the
+# mode-transition recorder (task 4.7.1) can tag rows. Tolerate empty/missing
+# stdin (e.g., when the shim is invoked outside the hook harness).
+if [ ! -t 0 ]; then
+  HOOK_STDIN=$(cat)
+  CLAUDE_SESSION_ID=$(printf '%s' "$HOOK_STDIN" | python3 -c 'import json,sys
+try:
+    print(json.loads(sys.stdin.read() or "{}").get("session_id","") or "")
+except Exception:
+    print("")' 2>/dev/null)
+  export CLAUDE_SESSION_ID
+fi
+
+# SDK install-and-probe: write on/off state to sdkStateFile for the runtime to read.
+SDK_WARN=""
+PLUGIN_ROOT_EARLY="${CLAUDE_PLUGIN_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
+SDK_STATE_FILE=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1])).get('config',{}).get('sdkStateFile',''))" "$PLUGIN_ROOT_EARLY/.claude-plugin/plugin.json" 2>/dev/null)
+if [ -n "$SDK_STATE_FILE" ]; then
+  export SDK_STATE_FILE
+  mkdir -p "$(dirname "$SDK_STATE_FILE")" 2>/dev/null
+  if [ "$BUILDANYTHING_SDK" = "off" ]; then
+    printf 'off' > "$SDK_STATE_FILE"
+  elif ! command -v npm >/dev/null 2>&1; then
+    printf 'off' > "$SDK_STATE_FILE"
+    SDK_WARN="buildanything: npm CLI not available; SDK disabled."
+  elif ! [ -f "$PLUGIN_ROOT_EARLY/package.json" ]; then
+    printf 'off' > "$SDK_STATE_FILE"
+    SDK_WARN="buildanything: plugin package.json missing; SDK disabled."
+  elif (cd "$PLUGIN_ROOT_EARLY" && npm install --silent --no-audit --no-fund >/dev/null 2>&1); then
+    printf 'on' > "$SDK_STATE_FILE"
+  else
+    printf 'off' > "$SDK_STATE_FILE"
+    SDK_WARN="buildanything: SDK install failed; falling back to markdown mode."
+  fi
+fi
+
+# Dep check: warn if plugin deps (installed via bin/setup.js) are missing.
+DEPS_WARNING=""
+MISSING=()
+command -v tsx >/dev/null 2>&1 || MISSING+=("tsx (plugin hooks need it — run: npm i -g tsx)")
+command -v agent-browser >/dev/null 2>&1 || MISSING+=("agent-browser CLI")
+{ [ -e "$HOME/.claude/skills/agent-browser" ] || [ -e "$HOME/.claude/skills/agent-browser.md" ]; } || MISSING+=("agent-browser skill")
+{ [ -e "$HOME/.claude/skills/dogfood" ] || [ -e "$HOME/.claude/skills/dogfood.md" ]; } || MISSING+=("dogfood skill")
+if [ "${BUILDANYTHING_PROJECT_TYPE:-}" = "ios" ]; then
+  claude mcp list 2>/dev/null | grep -q "apple-docs" || MISSING+=("apple-docs-mcp (iOS docs probe)")
+fi
+if [ ${#MISSING[@]} -gt 0 ]; then
+  JOINED=$(IFS=,; echo "${MISSING[*]}"); JOINED=${JOINED//,/, }
+  DEPS_WARNING="buildanything: missing deps (${JOINED}). Run /buildanything:setup to complete install."
+fi
+if [ -n "$SDK_WARN" ]; then
+  DEPS_WARNING="${DEPS_WARNING:+${DEPS_WARNING}
+}${SDK_WARN}"
+fi
+
+# Check if a build pipeline is active by looking for .build-state.md
+BUILD_STATE=""
+if [ -f "docs/plans/.build-state.md" ]; then
+  BUILD_STATE=$(cat "docs/plans/.build-state.md")
+fi
+
+# Skip if the build is already complete
+if echo "$BUILD_STATE" | grep -q "Phase: 7 COMPLETE"; then
+  BUILD_STATE=""
+fi
+
+# Check if we're past Phase 3 but missing design artifacts
+if [ -n "$BUILD_STATE" ]; then
+  CURRENT_PHASE=$(echo "$BUILD_STATE" | sed -n 's/.*Phase: *\([0-9][0-9]*\).*/\1/p' | head -1)
+  if [ "$CURRENT_PHASE" -ge 4 ] 2>/dev/null && [ ! -f "docs/plans/visual-design-spec.md" ]; then
+    DESIGN_WARNING="
+DESIGN GATE VIOLATION: Current phase is ${CURRENT_PHASE} but docs/plans/visual-design-spec.md does not exist.
+Phase 3 (Design & Visual Identity) may have been skipped. DO NOT proceed with Foundation or Build.
+Return to Phase 3 and produce visual-design-spec.md before continuing."
+  fi
+fi
+
+# If no active build, just provide a minimal reminder
+if [ -z "$BUILD_STATE" ]; then
+  CONTEXT="buildanything plugin is installed. Use /buildanything:build to start a full product pipeline, or /buildanything:idea-sweep for parallel research."
+else
+  # Check if there's an active metric loop
+  METRIC_LOOP=""
+  if echo "$BUILD_STATE" | grep -q "Active Metric Loop"; then
+    METRIC_LOOP="
+ACTIVE METRIC LOOP DETECTED — You were mid-iteration when context compacted.
+1. Read protocols/metric-loop.md to reload the loop protocol
+2. Find the 'Active Metric Loop' section in .build-state.md for your metric definition and score history
+3. Resume from the iteration indicated in the score log table
+4. Do NOT restart the loop from scratch — continue where you left off"
+  fi
+
+  # Check for resume point
+  RESUME_POINT=""
+  if echo "$BUILD_STATE" | grep -q "Resume Point"; then
+    RESUME_POINT="
+RESUME POINT DETECTED — This build can be continued with /buildanything:build --resume.
+The state file contains a structured Resume Point with phase, step, and task progress.
+Reset dispatches_since_save to 0 (fresh context window)."
+  fi
+
+  # Active build detected — inject orchestrator identity and rules directly
+  # These are inlined so they survive context compaction (no file re-read required)
+  read -r -d '' CONTEXT << 'ORCHESTRATOR'
+BUILDANYTHING ORCHESTRATOR — ACTIVE BUILD DETECTED
+
+<HARD-GATE>
+YOU ARE AN ORCHESTRATOR. YOU COORDINATE AGENTS. YOU DO NOT WRITE CODE.
+Every step below tells you to call the Agent tool. DO IT. Do not role-play as the agent. Do not write implementation code yourself. Do not skip the Agent tool call "because it's faster."
+"Launch an agent" = call the Agent tool (the actual tool in your toolbar, the one that spawns a subprocess).
+For implementation agents, set mode: "bypassPermissions".
+For parallel work, put multiple Agent tool calls in ONE message.
+</HARD-GATE>
+
+ORCHESTRATOR DISCIPLINE:
+YOU ARE A DISPATCHER, NOT A DOER. Your context is precious — protect it.
+- TWO agent types: Research/analysis agents (keep full output — it's your decision-making input). Implementation agents (keep summary only — the code is in the repo).
+- NEVER read source code, write code, or debug yourself — spawn agents for all implementation work.
+- Save research outputs to docs/plans/ so you can reference files later instead of holding everything in context.
+
+CRITICAL RULES:
+1. You must re-read commands/build.md if you are unsure of the process
+
+YOUR CURRENT STATE (from docs/plans/.build-state.md):
+ORCHESTRATOR
+
+  CONTEXT="${CONTEXT}
+${BUILD_STATE}
+${METRIC_LOOP}
+${RESUME_POINT}
+${DESIGN_WARNING}
+
+NEXT ACTIONS:
+1. Re-read commands/build.md to reload the full orchestrator process
+2. Re-read protocols/metric-loop.md if you are mid-loop
+3. Re-read protocols/web-phase-branches.md (or protocols/ios-phase-branches.md for iOS) if you are in Phase 3 (Design & Visual Identity)
+4. Re-read docs/plans/sprint-tasks.md for task list and acceptance criteria
+5. Re-read docs/plans/architecture.md for architecture context
+6. Re-read CLAUDE.md for build decisions
+7. Re-read docs/plans/learnings.md if it exists (patterns and pitfalls from previous builds)
+8. Rebuild TodoWrite from docs/plans/.build-state.md (TodoWrite does NOT survive compaction)"
+fi
+
+# Prepend deps warning (if any) to the context — applies to both branches.
+if [ -n "$DEPS_WARNING" ]; then
+  CONTEXT="${DEPS_WARNING}
+${CONTEXT}"
+fi
+
+# Compile writer-owner cache (task 2.1.2). Best-effort: if it fails for any
+# reason, log a warning and continue — the PreToolUse handler falls back to
+# a live YAML parse.
+PLUGIN_ROOT="${CLAUDE_PLUGIN_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
+PHASE_GRAPH="$PLUGIN_ROOT/docs/migration/phase-graph.yaml"
+CACHE_DIR=".buildanything"
+CACHE_FILE="$CACHE_DIR/writer-owner.json"
+if [ -f "$PHASE_GRAPH" ]; then
+  mkdir -p "$CACHE_DIR" 2>/dev/null
+  if ! npx --no-install tsx "$PLUGIN_ROOT/hooks/compile-writer-owner-cache.ts" "$PHASE_GRAPH" "$CACHE_FILE" 2>/dev/null; then
+    echo "buildanything: writer-owner cache compile failed; handler will fall back to live YAML parse" >&2
+  fi
+else
+  echo "buildanything: phase-graph.yaml not found at $PHASE_GRAPH; writer-owner cache skipped" >&2
+fi
+
+# Record flag-flip mode transitions (task 4.7.1). Best-effort: if the TS
+# handler crashes, log to stderr and continue. No-op when .build-state.json
+# is absent (fresh project, pre-Phase-0).
+if [ -f "docs/plans/.build-state.json" ]; then
+  if ! npx --no-install tsx "$PLUGIN_ROOT/hooks/record-mode-transitions.ts"; then
+    echo "buildanything: mode-transition recorder failed; flag-flip not recorded this session" >&2
+  fi
+fi
+
+# Output as additional_context for Claude Code
+# JSON-escape the context
+ESCAPED=$(printf '%s' "$CONTEXT" | python3 -c 'import sys,json; print(json.dumps(sys.stdin.read()))')
+
+cat << EOF
+{"additional_context": ${ESCAPED}}
+EOF

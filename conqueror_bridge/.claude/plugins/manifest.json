@@ -1,0 +1,66 @@
+{
+  "name": "conqueror-plugins",
+  "version": "1.0.0",
+  "description": "Conqueror Full Stack v10.0 - Plugin manifest for RTK-enhanced Claude Code",
+  "author": "Rozhak Toolkit",
+  "plugins": [
+    {
+      "name": "python-debug",
+      "type": "skill",
+      "path": "~/.claude/skills/python-debug.md",
+      "enabled": true
+    },
+    {
+      "name": "file-organizer",
+      "type": "skill",
+      "path": "~/.claude/skills/file-organizer.md",
+      "enabled": true
+    },
+    {
+      "name": "code-reviewer",
+      "type": "subagent",
+      "path": "~/.claude/subagents/code-reviewer.md",
+      "enabled": true
+    },
+    {
+      "name": "explorer",
+      "type": "subagent",
+      "path": "~/.claude/subagents/explorer.md",
+      "enabled": true
+    },
+    {
+      "name": "test-runner",
+      "type": "subagent",
+      "path": "~/.claude/subagents/test-runner.md",
+      "enabled": true
+    },
+    {
+      "name": "doc-generator",
+      "type": "subagent",
+      "path": "~/.claude/subagents/doc-generator.md",
+      "enabled": true
+    }
+  ],
+  "hooks": [
+    {
+      "name": "PreToolUse",
+      "path": "~/.claude/hooks/PreToolUse.sh",
+      "events": ["PreToolUse"],
+      "enabled": true
+    },
+    {
+      "name": "SessionStart",
+      "path": "~/.claude/hooks/SessionStart.sh",
+      "events": ["SessionStart"],
+      "enabled": true
+    }
+  ],
+  "ruflo": {
+    "name": "ruflo",
+    "type": "plugin",
+    "path": "~/.claude/plugins/ruflo",
+    "enabled": true,
+    "version": "latest",
+    "author": "ruvnet"
+  }
+}

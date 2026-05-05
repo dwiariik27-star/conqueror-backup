@@ -1,0 +1,33 @@
+{
+  "version": 2,
+  "plugins": {
+    "claude-mem@thedotmack": [
+      {
+        "scope": "user",
+        "installPath": "/root/.claude/plugins/cache/thedotmack/claude-mem/12.6.2",
+        "version": "12.6.2",
+        "installedAt": "2026-05-04T16:32:54.607Z",
+        "lastUpdated": "2026-05-05T05:10:19.214Z"
+      }
+    ],
+    "ruflo@ruvnet": [
+      {
+        "scope": "user",
+        "installPath": "/root/.claude/plugins/ruflo",
+        "version": "latest",
+        "installedAt": "2026-05-04T16:45:00.000Z",
+        "lastUpdated": "2026-05-04T16:45:00.000Z"
+      }
+    ],
+    "buildanything@buildanything-marketplace": [
+      {
+        "scope": "user",
+        "installPath": "/root/.claude/plugins/cache/buildanything-marketplace/buildanything/2.1.2",
+        "version": "2.1.2",
+        "installedAt": "2026-05-04T18:52:30.197Z",
+        "lastUpdated": "2026-05-04T18:52:30.197Z",
+        "gitCommitSha": "495ccf78118717baba9674cbc3639db5b265de53"
+      }
+    ]
+  }
+}
