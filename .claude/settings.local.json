@@ -1,0 +1,17 @@
+{
+  "model": "claude-opus-4-6",
+  "enableAllProjectMcpServers": true,
+  "enabledMcpjsonServers": [
+    "context7"
+  ],
+  "_comment": "Personal overrides — DO NOT commit this file (it is gitignored). Values here override .claude/settings.json for your local environment only.",
+  "permissions": {
+    "allow": [
+      "Bash(cp /root/CLAUDE.md /tmp/conqueror-backup/)",
+      "Bash(cp -r /root/.claude /tmp/conqueror-backup/)",
+      "Bash(cp -r /root/conqueror_bridge /tmp/conqueror-backup/)",
+      "Bash(cp /root/start-claude.sh /tmp/conqueror-backup/)",
+      "Bash(cp /root/.bashrc /tmp/conqueror-backup/)"
+    ]
+  }
+}
